@@ -1,9 +1,9 @@
-# YutuFlaco — © Wigu. Todos los derechos reservados.
+﻿# YutuFlaco — © Wigu. Todos los derechos reservados.
 import ctypes, itertools, json, os, queue, re, shutil, subprocess, sys, threading, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 import webview
 
-VERSION = "3.0.0"
+VERSION = "3.0.1"
 REPO = "Wiguuu/YutuFlaco"  # releases de GitHub de donde se actualiza sola
 EXE_RELEASE = "YutuFlaco.exe"
 
@@ -193,11 +193,11 @@ def actualizar():
     except OSError:
         pass
     try:
-        r = json.load(urllib.request.urlopen(f"https://api.github.com/repos/{REPO}/releases/latest", timeout=15))
-        if version(r["tag_name"]) <= version(VERSION):
+        # /releases/latest redirige a /releases/tag/vX.Y.Z (sin el límite de 60 consultas/hora de la API)
+        ultima = urllib.request.urlopen(f"https://github.com/{REPO}/releases/latest", timeout=15).geturl()
+        if "/tag/" not in ultima or version(ultima.rsplit("/", 1)[1]) <= version(VERSION):
             return
-        asset = next(a for a in r["assets"] if a["name"] == EXE_RELEASE)
-        urllib.request.urlretrieve(asset["browser_download_url"], exe + ".new")
+        urllib.request.urlretrieve(f"https://github.com/{REPO}/releases/latest/download/{EXE_RELEASE}", exe + ".new")
         os.replace(exe, exe + ".old")  # Windows permite renombrar un .exe en uso
         os.replace(exe + ".new", exe)
         js("aviso", "Hay una versión nueva de YutuFlaco. Se usará la próxima vez que lo abra. 🎉")
