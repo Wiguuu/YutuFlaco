@@ -1,11 +1,11 @@
 ﻿# YutuFlaco — © Wigu. Todos los derechos reservados.
-import ctypes, itertools, json, logging, os, platform, queue, re, shutil, subprocess, sys, threading, urllib.parse, urllib.request
+import ctypes, importlib.machinery, itertools, json, logging, os, platform, queue, re, shutil, subprocess, sys, threading, urllib.parse, urllib.request
 from collections import deque
 from logging.handlers import RotatingFileHandler
 from concurrent.futures import ThreadPoolExecutor
 import webview
 
-VERSION = "3.0.3"
+VERSION = "3.0.4"
 REPO = "Wiguuu/YutuFlaco"  # releases de GitHub de donde se actualiza sola
 EXE_RELEASE = "YutuFlaco.exe"
 
@@ -94,8 +94,38 @@ def ytdlp(args, flags=NO_WINDOW, **kw):
     return subprocess.Popen([YTDLP, *args], creationflags=flags, text=True, encoding="utf-8", errors="replace", **kw)
 
 
-def ytjson(*args):
-    p = ytdlp(["--flat-playlist", "-J", *args], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+# Búsquedas dentro del programa con la librería de yt-dlp: no arranca un .exe por cada búsqueda (en PC antiguo
+# eso son varios segundos). La librería es bin/yt-dlp.zip, que se actualiza sola; si falta, se usa la incluida.
+LIB_YTDLP = os.path.join(BIN, "yt-dlp.zip")
+if os.path.exists(LIB_YTDLP + ".new"):  # la versión nueva bajada la vez anterior se aplica antes de importarla
+    os.replace(LIB_YTDLP + ".new", LIB_YTDLP)
+
+
+class _YtdlpDelZip(importlib.machinery.PathFinder):
+    @classmethod
+    def find_spec(cls, nombre, path=None, target=None):
+        if nombre.split(".")[0] == "yt_dlp":
+            return super().find_spec(nombre, path or [LIB_YTDLP], target)
+
+
+if os.path.exists(LIB_YTDLP):
+    sys.meta_path.insert(0, _YtdlpDelZip)
+try:
+    import yt_dlp
+except ImportError:
+    yt_dlp = None
+
+
+def ytjson(url, fin=None):
+    if yt_dlp:
+        try:
+            with yt_dlp.YoutubeDL({"extract_flat": True, "quiet": True, "no_warnings": True, "playlistend": fin}) as y:
+                return y.sanitize_info(y.extract_info(url, download=False)) or {}
+        except Exception as e:
+            log.warning("Búsqueda falló (%s): %s", url, e)
+            return {}
+    p = ytdlp(["--flat-playlist", "-J", *(["--playlist-end", str(fin)] if fin else []), url],
+              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     return json.loads(p.communicate()[0] or "{}")
 
 
@@ -221,10 +251,24 @@ def actualizar_app():
         log.warning("No se pudo buscar actualización: %s", e)  # sin internet: se intenta la próxima vez
 
 
+def actualizar_libreria():
+    """Mantiene bin/yt-dlp.zip a la par de yt-dlp.exe; la nueva se aplica al volver a abrir."""
+    p = ytdlp(["--version"], stdout=subprocess.PIPE)
+    ver = p.communicate()[0].strip()
+    if ver and (ver != datos.get("ytdlp_zip") or not os.path.exists(LIB_YTDLP)):
+        try:
+            urllib.request.urlretrieve("https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp", LIB_YTDLP + ".new")
+            datos["ytdlp_zip"] = ver
+            guardar()
+        except Exception as e:
+            log.warning("No se pudo bajar la librería de yt-dlp: %s", e)
+
+
 def actualizar():
     if FROZEN:
         actualizar_app()
     ytdlp(["-U"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).wait()  # YouTube cambia seguido
+    actualizar_libreria()
     subprocess.run([os.path.join(BIN, "deno.exe"), "upgrade"], creationflags=NO_WINDOW, capture_output=True)
 
 
@@ -255,17 +299,17 @@ class Api:
         datos["historial"] = [texto] + [h for h in datos["historial"] if h.lower() != texto.lower()][:7]
         guardar()
         if modo == "listas":
-            info = ytjson("--playlist-end", "24", "https://www.youtube.com/results?sp=EgIQAw%253D%253D&search_query="
-                          + urllib.parse.quote_plus(texto))
+            info = ytjson("https://www.youtube.com/results?sp=EgIQAw%253D%253D&search_query="
+                          + urllib.parse.quote_plus(texto), 20)
         else:
-            info = ytjson("ytsearch24:" + texto)
+            info = ytjson("ytsearch20:" + texto)
         return {"items": tarjetas(info), "lista": None}
 
     def recomendaciones(self):
         """Filas para el inicio: novedades de canales favoritos y 'porque buscó...'."""
-        tareas = [("⭐ " + f["nombre"], [f["url"].rstrip("/") + "/videos", "--playlist-end", "8"]) for f in datos["favoritos"]]
+        tareas = [("⭐ " + f["nombre"], [f["url"].rstrip("/") + "/videos", 8]) for f in datos["favoritos"]]
         tareas += [(f"Porque buscó “{h}”", ["ytsearch8:" + h]) for h in datos["historial"][:2]]
-        with ThreadPoolExecutor(4) as ex:
+        with ThreadPoolExecutor(2) as ex:  # pocas a la vez: no competir con lo que la persona busca
             filas = ex.map(lambda t: {"titulo": t[0], "items": tarjetas(ytjson(*t[1]))[:8]}, tareas)
         return [f for f in filas if f["items"]]
 
@@ -300,7 +344,7 @@ class Api:
 
     def radio(self, item):
         vid = urllib.parse.parse_qs(urllib.parse.urlparse(item["url"]).query)["v"][0]
-        info = ytjson("--playlist-end", "40", f"https://www.youtube.com/watch?v={vid}&list=RD{vid}")
+        info = ytjson(f"https://www.youtube.com/watch?v={vid}&list=RD{vid}", 40)
         return self._sonar([t for t in tarjetas(info) if t["tipo"] == "video"] or [item])
 
     def estado(self):
@@ -421,6 +465,7 @@ class Api:
 if __name__ == "__main__":
     log.info("Inicio YutuFlaco %s | %s | RAM %.1f GB | %s núcleos | PC débil: %s", VERSION, platform.platform(),
              _m.total / 1024**3, os.cpu_count(), PC_DEBIL)
+    log.info("Librería yt-dlp: %s", getattr(yt_dlp, "__file__", "no disponible (usa yt-dlp.exe)"))
     for d in (MUSICA, VIDEOS):
         os.makedirs(d, exist_ok=True)
     api = Api()
