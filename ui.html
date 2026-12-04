@@ -1,0 +1,732 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>YutuFlaco</title>
+<!-- YutuFlaco — © Wigu. Todos los derechos reservados. -->
+<style>
+/* ================= Sistema de diseño YutuFlaco =================
+   Oscuro como una app de música, pero con letra grande, botones grandes con texto
+   y una sola acción principal por pantalla. */
+:root {
+  --bg: #0b1626; --bg-2: #0f1d31; --sup: #15263d; --sup-2: #1c3150; --sup-3: #25406a;
+  --texto: #f3f6fb; --texto-2: #b9c6d8; --linea: #22385a;
+  --marca: #2fb3c6; --celeste: #bfdaf3; --foco: #ffd866;
+  --ver: #d8483a; --escuchar: #17808f; --radio: #b8700f; --guardar: #3567b8; --mp3: #7451b8;
+  --t-s: 16px; --t-m: 20px; --t-l: 24px; --t-xl: 30px; --t-xxl: 40px;
+  --titulos: Bahnschrift, "Segoe UI", sans-serif;
+  --e1: 8px; --e2: 12px; --e3: 16px; --e4: 24px; --e5: 32px;
+  --r-s: 12px; --r-m: 18px; --r-l: 26px; --r-p: 999px;
+  --sombra: 0 12px 34px rgba(0, 0, 0, .35);
+  --rapido: .18s cubic-bezier(.2, .8, .2, 1); --suave: .35s cubic-bezier(.2, .8, .2, 1);
+  --toque: 56px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--texto); font: var(--t-m)/1.45 "Segoe UI", system-ui, sans-serif; overflow: hidden;
+       display: grid; grid-template-columns: 250px 1fr; grid-template-rows: 1fr auto; }
+button { font: inherit; cursor: pointer; border: 0; border-radius: var(--r-s); color: inherit; background: none;
+         transition: transform var(--rapido), background var(--rapido), filter var(--rapido), color var(--rapido); }
+button:active:not(:disabled) { transform: scale(.97); }
+button:disabled { opacity: .55; cursor: default; }
+button:focus-visible, input:focus-visible { outline: 4px solid var(--foco); outline-offset: 3px; }
+svg { width: 1em; height: 1em; fill: currentColor; flex: none; }
+[hidden] { display: none !important; }
+::-webkit-scrollbar { width: 14px; } ::-webkit-scrollbar-thumb { background: var(--sup-3); border-radius: 8px; border: 3px solid var(--bg); }
+
+/* ---- menú lateral ---- */
+aside { grid-row: 1; background: var(--bg-2); display: flex; flex-direction: column; padding: var(--e4) var(--e3); gap: 6px; border-right: 1px solid var(--linea); }
+.marca { display: flex; align-items: center; gap: var(--e2); padding: 0 var(--e1) var(--e4); }
+.marca i { width: 46px; height: 46px; border-radius: 14px; background: linear-gradient(135deg, var(--ver), #f0803c); display: grid; place-items: center;
+           font-size: 22px; font-style: normal; box-shadow: 0 6px 16px rgba(216, 72, 58, .4); }
+.marca b { font: 700 26px var(--titulos); letter-spacing: -.3px; }
+.menu { display: flex; align-items: center; gap: 14px; padding: 0 var(--e3); min-height: 60px; border-radius: var(--r-m); text-align: left;
+        font-weight: 600; color: var(--texto-2); position: relative; }
+.menu span { font-size: 26px; width: 32px; text-align: center; }
+.menu .txt-menu { font-size: var(--t-m); width: auto; text-align: left; }
+.menu:hover { background: var(--sup); color: var(--texto); }
+.menu.activo { background: var(--sup-2); color: var(--texto); }
+.menu.activo::before { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 5px; border-radius: 4px; background: var(--marca); }
+.globo { margin-left: auto; background: var(--ver); color: #fff; font: 700 15px "Segoe UI"; min-width: 28px; height: 28px; border-radius: var(--r-p);
+         display: grid; place-items: center; padding: 0 8px; }
+.globo.salta { animation: salta .5s; }
+@keyframes salta { 30% { transform: scale(1.35); } }
+.relleno { flex: 1; }
+.letra { background: var(--sup); border-radius: var(--r-m); padding: var(--e2); text-align: center; color: var(--texto-2); font-size: var(--t-s); }
+.letra div { display: flex; gap: var(--e1); margin-top: 6px; }
+.letra button { flex: 1; height: 50px; background: var(--sup-2); font-weight: 700; color: var(--texto); font-size: 20px; }
+.letra button:hover { background: var(--sup-3); }
+.firma { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; color: #6f819b; margin-top: var(--e2); }
+.firma img { height: 16px; opacity: .8; }
+
+/* ---- columna central: buscador arriba + contenido ---- */
+.centro { grid-row: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.arriba { padding: var(--e4) var(--e5) var(--e3); display: flex; gap: var(--e2); position: relative; z-index: 5; max-width: 1200px; }
+.caja { flex: 1; position: relative; display: flex; align-items: center; background: var(--sup); border-radius: var(--r-p); border: 2px solid var(--linea);
+        min-width: 0; transition: border-color var(--rapido), background var(--rapido); }
+.caja:focus-within { border-color: var(--foco); background: var(--sup-2); }
+.caja > svg { margin-left: 22px; font-size: 24px; color: var(--texto-2); }
+.caja input { flex: 1; min-width: 0; font: var(--t-l) "Segoe UI"; padding: 14px 12px; border: 0; background: none; color: var(--texto); }
+.caja input::placeholder { color: #7f91aa; }
+.caja input:focus { outline: none; }
+.mic { font-size: 24px; padding: 0 20px; align-self: stretch; border-radius: 0 var(--r-p) var(--r-p) 0; }
+.mic:hover { background: var(--sup-3); }
+.buscar { background: var(--foco); color: var(--bg); padding: 0 var(--e5); border-radius: var(--r-p); font-weight: 700; font-size: 22px; }
+.buscar:hover { filter: brightness(1.07); }
+.sugerencias { position: absolute; top: calc(100% + 8px); left: 0; right: 0; background: var(--sup-2); border-radius: var(--r-m); box-shadow: var(--sombra);
+               overflow: hidden; animation: cae var(--rapido); }
+.sugerencias button { display: flex; gap: 14px; align-items: center; width: 100%; text-align: left; padding: 12px 24px; border-radius: 0; font-size: 21px; }
+.sugerencias button svg { color: var(--texto-2); }
+.sugerencias button:hover, .sugerencias button.sel { background: var(--sup-3); }
+@keyframes cae { from { opacity: 0; transform: translateY(-6px); } }
+
+main { flex: 1; overflow-y: auto; scroll-behavior: smooth; }
+.pagina { display: none; padding: var(--e2) var(--e5) 60px; max-width: 1500px; }
+.pagina.activa { display: block; animation: aparece var(--suave); }
+@keyframes aparece { from { opacity: 0; transform: translateY(10px); } }
+h1 { font: 600 var(--t-xxl) var(--titulos); margin: var(--e2) 0 4px; }
+.bajada { color: var(--texto-2); margin: 0 0 var(--e3); }
+h2 { font: 600 var(--t-xl) var(--titulos); margin: var(--e5) 0 var(--e3); display: flex; align-items: center; gap: var(--e3); flex-wrap: wrap; }
+
+/* ---- ideas (colores tipo "estados de ánimo") ---- */
+.ideas { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: var(--e2); }
+.idea { --h: 200; text-align: left; padding: var(--e3) var(--e3) var(--e3) var(--e4); min-height: 76px; border-radius: var(--r-m); font-weight: 600;
+        background: linear-gradient(120deg, hsl(var(--h) 55% 26%), hsl(var(--h) 45% 17%)); border-left: 6px solid hsl(var(--h) 70% 60%);
+        display: flex; align-items: center; gap: var(--e2); animation: entra .4s backwards; animation-delay: calc(var(--i) * 25ms); }
+.idea span { font-size: 30px; }
+.idea:hover { filter: brightness(1.2); transform: translateY(-2px); }
+@keyframes entra { from { opacity: 0; transform: translateY(12px); } }
+.chips { display: flex; flex-wrap: wrap; gap: var(--e2); }
+.chips button { background: var(--sup); border: 2px solid var(--linea); padding: 0 var(--e4); min-height: 50px; border-radius: var(--r-p); }
+.chips button:hover { background: var(--celeste); color: var(--bg); border-color: var(--celeste); }
+
+/* ---- tarjetas ---- */
+.grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--e4) var(--e3); }
+.tarjeta { text-align: left; padding: 0; border-radius: var(--r-m); display: flex; flex-direction: column; animation: entra .4s backwards;
+           animation-delay: calc(min(var(--i), 12) * 35ms); }
+.foto { position: relative; aspect-ratio: 16/9; background: var(--sup) center/cover; border-radius: var(--r-m); overflow: hidden; }
+.foto .img { position: absolute; inset: 0; background: center/cover; transition: transform var(--suave); }
+.tarjeta:hover .img { transform: scale(1.06); }
+.foto b { position: absolute; right: 10px; bottom: 10px; background: rgba(0, 0, 0, .85); color: #fff; font-size: var(--t-s); padding: 2px 9px; border-radius: 7px; }
+.foto b.lista { background: var(--escuchar); }
+.foto .play { position: absolute; left: 50%; top: 50%; width: 68px; height: 68px; margin: -34px 0 0 -34px; border-radius: 50%; background: rgba(11, 22, 38, .7);
+              display: grid; place-items: center; font-size: 30px; color: #fff; transition: transform var(--rapido), background var(--rapido); }
+.tarjeta:hover .play { background: var(--ver); transform: scale(1.12); }
+.tarjeta .titulo { font-weight: 600; margin-top: 10px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tarjeta .canal { color: var(--texto-2); font-size: 17px; margin-top: 2px; }
+.esqueleto { border-radius: var(--r-m); background: linear-gradient(100deg, var(--sup) 40%, var(--sup-2) 50%, var(--sup) 60%) 0 0/300% 100%;
+             animation: brillo 1.3s linear infinite; }
+.esqueleto.cuadro { aspect-ratio: 16/9; } .esqueleto.linea { height: 22px; margin-top: 12px; width: 85%; } .esqueleto.corta { width: 50%; height: 18px; margin-top: 8px; }
+@keyframes brillo { to { background-position: -100% 0; } }
+.vacio { text-align: center; color: var(--texto-2); padding: 60px 20px; font-size: 22px; }
+.vacio span { font-size: 56px; display: block; margin-bottom: 10px; }
+.volver { background: var(--sup); padding: 0 var(--e4); min-height: 52px; font-weight: 600; margin-bottom: var(--e2); }
+.volver:hover { background: var(--sup-2); }
+
+.banner { border-radius: var(--r-l); padding: var(--e4); margin-bottom: var(--e4); display: flex; gap: var(--e4); align-items: center; flex-wrap: wrap;
+          background: linear-gradient(120deg, var(--sup-2), var(--sup)); }
+.banner .portadita { width: 220px; aspect-ratio: 16/9; border-radius: var(--r-m); background: var(--sup-3) center/cover; box-shadow: var(--sombra); flex: none; }
+.banner .txt { flex: 1; min-width: 260px; }
+.banner small { color: var(--texto-2); text-transform: uppercase; letter-spacing: 1px; font-size: 14px; font-weight: 700; }
+.banner h3 { font: 600 var(--t-xl) var(--titulos); margin: 4px 0; }
+.botones { display: flex; gap: var(--e2); flex-wrap: wrap; margin-top: var(--e3); }
+
+/* ---- botones de acción ---- */
+.grande { color: #fff; padding: 0 var(--e4); min-height: var(--toque); font-weight: 700; font-size: 21px; display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
+.grande:hover:not(:disabled) { filter: brightness(1.15); }
+.ver { background: var(--ver); } .escuchar { background: var(--escuchar); } .radio { background: var(--radio); }
+.guardar { background: var(--guardar); } .mp3 { background: var(--mp3); }
+.secundario { background: var(--sup-2); color: var(--texto); border: 2px solid var(--sup-3); }
+.secundario:hover:not(:disabled) { background: var(--sup-3); }
+.segmento { display: inline-flex; background: var(--sup); border-radius: var(--r-p); padding: 5px; gap: 4px; font: 600 18px "Segoe UI"; }
+.segmento button { padding: 0 var(--e4); min-height: 46px; border-radius: var(--r-p); color: var(--texto-2); }
+.segmento button.activo { background: var(--celeste); color: var(--bg); }
+
+/* ---- ventana de un video ---- */
+.fondo-modal { position: fixed; inset: 0; background: rgba(3, 8, 15, .72); display: none; place-items: center; z-index: 30; padding: var(--e4); backdrop-filter: blur(6px); }
+.fondo-modal.abierto { display: grid; animation: funde .2s; }
+.fondo-modal.abierto .modal { animation: crece .28s cubic-bezier(.2, .9, .3, 1.15); }
+@keyframes funde { from { opacity: 0; } } @keyframes crece { from { opacity: 0; transform: scale(.94) translateY(10px); } }
+.modal { background: var(--sup); border-radius: var(--r-l); width: min(1060px, 100%); max-height: 100%; overflow-y: auto; padding: var(--e4);
+         box-shadow: var(--sombra); border: 1px solid var(--linea); }
+.modal-grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: var(--e4); }
+.modal h3 { font: 600 var(--t-l) var(--titulos); margin: var(--e3) 0 6px; }
+.modal .canal { color: var(--texto-2); display: flex; align-items: center; gap: var(--e2); flex-wrap: wrap; }
+.modal .canal button { padding: 0 var(--e3); min-height: 44px; font-size: 17px; }
+.acciones { display: flex; flex-direction: column; gap: 10px; }
+.acciones .wav { font-size: 17px; min-height: 48px; }
+.etiqueta { color: var(--texto-2); font-size: 15px; margin: 6px 0 -2px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
+.cerrar { margin-top: var(--e3); width: 100%; min-height: var(--toque); font-weight: 600; }
+
+/* ---- listas (descargas, mi música) ---- */
+.lista { background: var(--sup); border-radius: var(--r-m); overflow: hidden; margin-bottom: var(--e3); }
+.grupo { display: flex; align-items: center; gap: var(--e2); padding: var(--e2) var(--e3); background: var(--sup-2); font-weight: 700; flex-wrap: wrap; }
+.grupo span { flex: 1; }
+.grupo small { color: var(--texto-2); font-weight: 400; }
+.fila { display: flex; align-items: center; gap: var(--e3); padding: 10px var(--e3); border-bottom: 1px solid var(--linea); transition: background var(--rapido);
+        animation: entra .3s backwards; }
+.fila:last-child { border: 0; }
+.fila:hover { background: var(--sup-2); }
+.mini { width: 112px; aspect-ratio: 16/9; border-radius: 10px; background: var(--sup-3) center/cover; flex: none; display: grid; place-items: center; font-size: 28px; }
+.fila .txt { flex: 1; min-width: 0; }
+.fila .nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.fila small { color: var(--texto-2); display: block; font-size: 16px; }
+.fila button { padding: 0 var(--e3); min-height: 48px; font-weight: 600; }
+.fila .accion { background: var(--escuchar); color: #fff; min-width: 140px; }
+.fila .borrar { color: var(--texto-2); }
+.fila .borrar:hover { background: var(--sup-3); color: var(--texto); }
+.fila .borrar.seguro { background: var(--ver); color: #fff; }
+.tipo { font-size: 13px; font-weight: 700; padding: 2px 8px; border-radius: 6px; margin-right: 8px; color: #fff; }
+.progreso { height: 12px; background: var(--sup-3); border-radius: var(--r-p); overflow: hidden; margin-top: 8px; }
+.progreso i { display: block; height: 100%; width: 0; border-radius: var(--r-p); background: var(--marca); transition: width .5s ease; }
+.progreso.activo i { background: repeating-linear-gradient(-45deg, var(--marca) 0 14px, #5fd0df 14px 28px) 0 0/40px 100%; animation: rayas .8s linear infinite; }
+@keyframes rayas { to { background-position: 40px 0; } }
+.listo { color: #6fe0a6; font-weight: 700; display: inline-block; animation: pop .4s; }
+@keyframes pop { 50% { transform: scale(1.25); } }
+.ajuste { background: var(--sup); border-radius: var(--r-m); padding: var(--e3) var(--e4); }
+.ajuste label { display: flex; gap: 14px; align-items: center; padding: var(--e1) 0; cursor: pointer; }
+.ajuste input { width: 28px; height: 28px; accent-color: var(--marca); flex: none; }
+.ajuste small { color: var(--texto-2); }
+
+/* ---- pendrive ---- */
+.pendrive { background: var(--sup); border-radius: var(--r-m); padding: var(--e4); display: flex; align-items: center; gap: var(--e4); margin-bottom: var(--e3);
+            flex-wrap: wrap; animation: entra .3s; }
+.pendrive .icono { font-size: 52px; }
+.pendrive > div { flex: 1; min-width: 220px; }
+.pendrive small { color: var(--texto-2); display: block; }
+.pasos { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--e3); margin-top: var(--e4); }
+.paso { background: var(--sup); border-radius: var(--r-m); padding: var(--e4); }
+.paso b { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: var(--marca); color: var(--bg); margin-bottom: 10px; font-size: 22px; }
+
+/* ---- reproductor de abajo ---- */
+.player { grid-column: 1 / -1; background: var(--bg-2); border-top: 1px solid var(--linea); display: grid; grid-template-columns: minmax(240px, 1fr) auto minmax(240px, 1fr);
+          align-items: center; gap: var(--e4); padding: 10px var(--e4); position: relative; animation: sube var(--suave); }
+@keyframes sube { from { transform: translateY(100%); } }
+.player .barra { position: absolute; left: 0; right: 0; top: -5px; height: 10px; cursor: pointer; }
+.player .barra i { display: block; height: 4px; margin-top: 3px; background: var(--ver); width: 0; transition: width 1s linear, height var(--rapido), margin var(--rapido); }
+.player .barra:hover i { height: 10px; margin-top: 0; }
+.cancion { display: flex; align-items: center; gap: var(--e2); min-width: 0; text-align: left; padding: 4px; border-radius: var(--r-s); }
+.cancion:hover { background: var(--sup); }
+.cancion .mini { width: 100px; }
+.cancion .txt { min-width: 0; }
+.cancion b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cancion small { color: var(--texto-2); font-size: 16px; display: flex; align-items: center; gap: 8px; }
+.controles { display: flex; align-items: center; gap: var(--e2); }
+.ctrl { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 13px; color: var(--texto-2); padding: 6px 10px; min-width: 72px; }
+.ctrl svg { font-size: 30px; color: var(--texto); }
+.ctrl:hover { background: var(--sup); }
+.ctrl.principal svg { font-size: 34px; color: var(--bg); background: var(--texto); border-radius: 50%; width: 62px; height: 62px; padding: 14px; transition: transform var(--rapido); }
+.ctrl.principal:hover svg { transform: scale(1.07); }
+.derecha { display: flex; align-items: center; justify-content: flex-end; gap: var(--e1); }
+.derecha .tiempo { color: var(--texto-2); font-size: 16px; margin-right: var(--e2); font-variant-numeric: tabular-nums; }
+.onda { display: inline-flex; gap: 3px; align-items: flex-end; height: 16px; }
+.onda i { width: 4px; background: var(--marca); border-radius: 2px; animation: onda 1s ease-in-out infinite; }
+.onda i:nth-child(2) { animation-delay: .25s } .onda i:nth-child(3) { animation-delay: .5s }
+.pausado .onda i { animation-play-state: paused; }
+@keyframes onda { 0%, 100% { height: 4px } 50% { height: 16px } }
+
+/* ---- pantalla "Sonando ahora" ---- */
+.ahora { position: fixed; inset: 0; z-index: 20; display: none; background: var(--bg); overflow: hidden; }
+.ahora.abierto { display: block; animation: sube .4s cubic-bezier(.2, .8, .2, 1); }
+.ahora .fondo { position: absolute; inset: -60px; background: center/cover; filter: blur(60px) brightness(.45) saturate(1.3); }
+.ahora .dentro { position: relative; height: 100%; display: grid; grid-template-columns: 1.4fr 1fr; gap: var(--e5); padding: 84px var(--e5) var(--e4); }
+.ahora .izq { display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; min-width: 0; }
+.ahora .tapa { height: min(38vh, 380px); max-width: 100%; aspect-ratio: 16/9; border-radius: var(--r-l); background: var(--sup-3) center/cover; box-shadow: 0 30px 70px rgba(0, 0, 0, .55);
+               display: grid; place-items: center; font-size: 90px; transition: transform .5s; }
+.ahora.pausado .tapa { transform: scale(.94); }
+.ahora h3 { font: 600 28px var(--titulos); margin: var(--e3) 0 2px; max-width: 720px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ahora .artista { color: var(--texto-2); font-size: 22px; }
+.ahora .linea-tiempo { width: min(100%, 680px); margin-top: var(--e3); }
+.ahora .linea-tiempo .progreso { height: 10px; cursor: pointer; }
+.ahora .linea-tiempo .progreso i { background: var(--texto); transition: width 1s linear; }
+.ahora .linea-tiempo div:last-child { display: flex; justify-content: space-between; color: var(--texto-2); font-size: 16px; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.ahora .controles { margin-top: var(--e1); gap: var(--e4); }
+.ahora .ctrl { font-size: 15px; } .ahora .ctrl svg { font-size: 40px; } .ahora .ctrl.principal svg { width: 84px; height: 84px; padding: 20px; }
+.ahora .vol { display: flex; align-items: center; gap: var(--e2); margin-top: var(--e2); color: var(--texto-2); }
+.ahora .vol button { min-height: 50px; padding: 0 var(--e3); }
+.ahora .der { background: rgba(11, 22, 38, .55); border-radius: var(--r-l); padding: var(--e3); overflow-y: auto; backdrop-filter: blur(10px); }
+.ahora .der h4 { font: 600 22px var(--titulos); margin: 6px var(--e1) var(--e2); }
+.encola { display: flex; align-items: center; gap: var(--e2); width: 100%; text-align: left; padding: 8px; border-radius: var(--r-s); }
+.encola:hover { background: rgba(255, 255, 255, .08); }
+.encola.actual { background: rgba(255, 255, 255, .14); }
+.encola .mini { width: 96px; font-size: 22px; }
+.encola .txt { min-width: 0; flex: 1; }
+.encola b { display: block; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.encola small { color: var(--texto-2); font-size: 15px; display: flex; gap: 8px; align-items: center; }
+.bajar-ahora { position: absolute; top: var(--e4); left: var(--e5); z-index: 2; }
+
+.aviso { position: fixed; left: 50%; top: 26px; transform: translateX(-50%); background: var(--celeste); color: var(--bg); font-weight: 600;
+         padding: var(--e3) var(--e5); border-radius: var(--r-m); font-size: 21px; box-shadow: var(--sombra); z-index: 40; display: none; max-width: 90%; text-align: center; }
+.aviso.visible { display: block; animation: avisa .35s cubic-bezier(.2, .9, .3, 1.2); }
+@keyframes avisa { from { opacity: 0; transform: translate(-50%, -20px); } }
+
+@media (max-width: 1100px) {
+  body { grid-template-columns: 96px 1fr; }
+  aside { padding: var(--e3) 10px; } .marca b, .menu .txt-menu, .letra > span, .firma span { display: none; }
+  .marca { justify-content: center; padding: 0 0 var(--e3); } .menu { justify-content: center; padding: 0; } .globo { position: absolute; top: 4px; right: 4px; }
+  .letra div { flex-direction: column; } .arriba, .pagina { padding-left: var(--e4); padding-right: var(--e4); }
+  .modal-grid, .ahora .dentro { grid-template-columns: 1fr; } .ahora .der { display: none; }
+  .player { grid-template-columns: 1fr auto; } .player .derecha { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+
+<aside>
+  <div class="marca"><i>▶</i><b>YutuFlaco</b></div>
+  <button class="menu activo" data-p="inicio"><span>🏠</span><span class="txt-menu">Inicio</span></button>
+  <button class="menu" data-p="descargas"><span>⬇️</span><span class="txt-menu">Descargas</span><em class="globo" id="globo" hidden></em></button>
+  <button class="menu" data-p="mias"><span>🎵</span><span class="txt-menu">Lo que guardé</span></button>
+  <button class="menu" data-p="usb"><span>💾</span><span class="txt-menu">Pendrive</span></button>
+  <div class="relleno"></div>
+  <div class="letra"><span>Tamaño de la letra</span><div><button onclick="zoom(-.1)" title="Letra más chica">A−</button><button onclick="zoom(.1)" title="Letra más grande">A+</button></div></div>
+  <div class="firma"><img src="assets/logo.png" alt="Wigu"><span>© <span id="anio"></span> Wigu · v<span id="version"></span></span></div>
+</aside>
+
+<div class="centro">
+  <form class="arriba" id="form" autocomplete="off">
+    <div class="caja">
+      <svg viewBox="0 0 24 24"><path d="M10 2a8 8 0 0 1 6.3 12.9l5.4 5.4-1.4 1.4-5.4-5.4A8 8 0 1 1 10 2zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12z"/></svg>
+      <input id="q" placeholder="Buscar en YouTube: canción, artista o tema…" autofocus>
+      <button type="button" class="mic" onclick="voz()" title="Buscar hablando">🎤</button>
+      <div class="sugerencias" id="sug" hidden></div>
+    </div>
+    <button class="buscar">Buscar</button>
+  </form>
+
+  <main id="main">
+    <section id="inicio" class="pagina activa"><div id="contenido"></div></section>
+
+    <section id="descargas" class="pagina">
+      <h1>Descargas</h1>
+      <p class="bajada">Todo se guarda en el Escritorio, en la carpeta <b>YutuFlaco Descargas</b>.</p>
+      <div id="lista-desc"></div>
+      <h2>Calidad de los videos</h2>
+      <div class="ajuste">
+        <label><input type="radio" name="cal" value="compatible"><span><b>Para TV y pendrive</b> (recomendado)<br><small>Full HD. Se ve en cualquier televisor y no pone lento el computador.</small></span></label>
+        <label><input type="radio" name="cal" value="maxima"><span><b>Máxima calidad</b><br><small>Hasta 4K. Algunos televisores y computadores antiguos no lo pueden reproducir.</small></span></label>
+      </div>
+    </section>
+
+    <section id="mias" class="pagina">
+      <h1>Lo que guardé</h1>
+      <p class="bajada">Su música y videos guardados. Funciona sin internet.</p>
+      <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:center">
+        <div class="segmento"><button class="activo" data-b="musica">🎵 Música</button><button data-b="videos">🎬 Videos</button></div>
+        <button class="grande secundario" onclick="api().carpeta()">📂 Abrir la carpeta</button>
+      </div>
+      <div id="biblioteca" style="margin-top:20px"></div>
+    </section>
+
+    <section id="usb" class="pagina">
+      <h1>Copiar al pendrive</h1>
+      <p class="bajada">Para escuchar en el auto o ver en el televisor.</p>
+      <div id="pendrives"></div>
+      <div class="pasos">
+        <div class="paso"><b>1</b>Conecte el pendrive al computador.</div>
+        <div class="paso"><b>2</b>Apriete <strong>Copiar todo aquí</strong>. Solo se copia lo nuevo, así que es rápido.</div>
+        <div class="paso"><b>3</b>Cuando diga <strong>“Listo”</strong>, sáquelo. La música queda en <strong>Música</strong> y los videos en <strong>Videos</strong>.</div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<footer class="player" id="player" hidden>
+  <div class="barra" id="barra" title="Adelantar o atrasar"><i></i></div>
+  <button class="cancion" onclick="abrirAhora()" title="Ver la canción en grande">
+    <div class="mini" id="p-foto"></div>
+    <div class="txt"><b id="p-titulo">Cargando…</b><small><span class="onda"><i></i><i></i><i></i></span><span id="p-canal"></span></small></div>
+  </button>
+  <div class="controles">
+    <button class="ctrl" onclick="api().anterior()"><svg viewBox="0 0 24 24"><path d="M18 6l-8.5 6L18 18zM6 6h2v12H6z"/></svg>Anterior</button>
+    <button class="ctrl principal" onclick="pausa()"><svg viewBox="0 0 24 24" class="ico-pausa"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg><span class="txt-pausa">Pausa</span></button>
+    <button class="ctrl" onclick="api().siguiente()"><svg viewBox="0 0 24 24"><path d="M6 6l8.5 6L6 18zM16 6h2v12h-2z"/></svg>Siguiente</button>
+  </div>
+  <div class="derecha">
+    <span class="tiempo" id="p-tiempo"></span>
+    <button class="ctrl" onclick="abrirAhora()"><svg viewBox="0 0 24 24"><path d="M4 4h7v2H6v5H4zm16 0v7h-2V6h-5V4zM4 20v-7h2v5h5v2zm16 0h-7v-2h5v-5h2z"/></svg>En grande</button>
+    <button class="ctrl" onclick="detener()"><svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg>Parar</button>
+  </div>
+</footer>
+
+<div class="ahora" id="ahora">
+  <div class="fondo" id="a-fondo"></div>
+  <button class="grande secundario bajar-ahora" onclick="cerrarAhora()">← Volver</button>
+  <div class="dentro">
+    <div class="izq">
+      <div class="tapa" id="a-foto"></div>
+      <h3 id="a-titulo"></h3>
+      <div class="artista" id="a-canal"></div>
+      <div class="linea-tiempo">
+        <div class="progreso" id="a-barra" title="Adelantar o atrasar"><i></i></div>
+        <div><span id="a-pos">0:00</span><span id="a-dur"></span></div>
+      </div>
+      <div class="controles">
+        <button class="ctrl" onclick="api().anterior()"><svg viewBox="0 0 24 24"><path d="M18 6l-8.5 6L18 18zM6 6h2v12H6z"/></svg>Anterior</button>
+        <button class="ctrl principal" onclick="pausa()"><svg viewBox="0 0 24 24" class="ico-pausa"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg><span class="txt-pausa">Pausa</span></button>
+        <button class="ctrl" onclick="api().siguiente()"><svg viewBox="0 0 24 24"><path d="M6 6l8.5 6L6 18zM16 6h2v12h-2z"/></svg>Siguiente</button>
+      </div>
+      <div class="vol">
+        <button class="secundario" onclick="api().volumen(-10)">🔉 Más bajo</button>
+        <span id="a-vol"></span>
+        <button class="secundario" onclick="api().volumen(10)">🔊 Más fuerte</button>
+      </div>
+    </div>
+    <div class="der"><h4>A continuación</h4><div id="a-cola"></div></div>
+  </div>
+</div>
+
+<div class="fondo-modal" id="modal" onclick="if (event.target === this) cerrar()"><div class="modal" id="modal-cuerpo"></div></div>
+<div class="aviso" id="aviso"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const api = () => window.pywebview.api;
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const IDEAS = [
+  ["🎺", "Boleros", 20], ["💃", "Cumbias", 330], ["🎻", "Tangos", 0], ["🤠", "Rancheras", 30], ["🪕", "Folclore chileno", 140],
+  ["🎸", "Nueva ola chilena", 270], ["🕺", "Música de los 70", 300], ["💖", "Baladas en español", 345], ["🎼", "Música clásica", 220],
+  ["🌴", "Música tropical", 160], ["⛪", "Música religiosa", 45], ["📰", "Noticias de hoy", 210], ["🍲", "Recetas fáciles", 25],
+  ["🧘", "Ejercicios para adultos mayores", 180], ["😂", "Humor chileno", 55], ["🌎", "Documentales en español", 120],
+  ["🎤", "Karaoke en español", 290], ["⚽", "Resumen del fútbol", 100], ["🙏", "Santo Rosario", 240], ["📺", "Programas de TV antiguos", 260],
+];
+const ICO = {
+  play: '<path d="M8 5v14l11-7z"/>', pausa: '<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>',
+  lupa: '<path d="M10 2a8 8 0 0 1 6.3 12.9l5.4 5.4-1.4 1.4-5.4-5.4A8 8 0 1 1 10 2zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12z"/>',
+};
+const E = { datos: {}, modo: "videos", items: [], lista: null, filas: [], cola: [], desc: {}, verBib: "musica", pausado: false };
+let timerAviso;
+
+function aviso(texto) {
+  const a = $("#aviso"); a.textContent = texto; a.classList.remove("visible"); void a.offsetWidth; a.classList.add("visible");
+  clearTimeout(timerAviso); timerAviso = setTimeout(() => a.classList.remove("visible"), 5000);
+}
+const tiempo = s => { if (s == null || isNaN(s)) return ""; const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = String(Math.floor(s % 60)).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${x}` : `${m}:${x}`; };
+const peso = b => b > 1e9 ? (b / 1e9).toFixed(1) + " GB" : Math.max(1, Math.round(b / 1e6)) + " MB";
+const mini = (foto, emoji = "🎵") => foto ? `<div class="mini" style="background-image:url('${esc(foto)}')"></div>` : `<div class="mini">${emoji}</div>`;
+
+// ---- navegación ----
+$$(".menu").forEach(b => b.onclick = () => irA(b.dataset.p));
+function irA(p) {
+  $$(".menu").forEach(b => b.classList.toggle("activo", b.dataset.p === p));
+  $$(".pagina").forEach(s => s.classList.toggle("activa", s.id === p));
+  $("#main").scrollTop = 0;
+  if (p === "mias") cargarBiblioteca();
+  if (p === "usb") cargarPendrives();
+  if (p === "descargas") pintarDescargas();
+}
+function zoom(d) {
+  const z = Math.min(1.6, Math.max(.8, Math.round(((E.datos.zoom || 1) + d) * 10) / 10));
+  E.datos.zoom = z; document.body.style.zoom = z; api().ajuste("zoom", z);
+}
+
+// ---- tarjetas ----
+const tarjeta = (r, i, fila) => `
+  <button class="tarjeta" style="--i:${i}" onclick="abrirItem(${fila}, ${i})">
+    <div class="foto"><div class="img" style="background-image:url('${esc(r.foto)}')"></div><span class="play"><svg viewBox="0 0 24 24">${ICO.play}</svg></span>
+      ${r.tipo === "lista" ? '<b class="lista">💿 Lista completa</b>' : r.duracion ? `<b>${tiempo(r.duracion)}</b>` : ""}</div>
+    <div class="titulo">${esc(r.titulo)}</div><div class="canal">${esc(r.canal)}</div>
+  </button>`;
+const grilla = (items, fila) => '<div class="grilla">' + items.map((r, i) => tarjeta(r, i, fila)).join("") + "</div>";
+const esqueletos = n => '<div class="grilla">' + Array.from({ length: n }, () =>
+  '<div><div class="esqueleto cuadro"></div><div class="esqueleto linea"></div><div class="esqueleto corta"></div></div>').join("") + "</div>";
+function abrirItem(fila, i) {
+  const r = fila < 0 ? E.items[i] : E.filas[fila].items[i];
+  r.tipo === "lista" ? buscar(r.url) : abrirVideo(r);
+}
+
+// ---- inicio ----
+async function portada() {
+  irA("inicio"); E.items = []; E.lista = null; $("#q").value = "";
+  const h = new Date().getHours(), hist = E.datos.historial || [];
+  $("#contenido").innerHTML = `
+    <h1>${h < 12 ? "Buenos días" : h < 20 ? "Buenas tardes" : "Buenas noches"} 👋</h1>
+    <p class="bajada">Escriba arriba lo que quiere ver o escuchar, o elija una de estas ideas.</p>
+    <div class="ideas">${IDEAS.map(([e, t, hue], i) => `<button class="idea" style="--h:${hue}; --i:${i}" onclick="buscarTexto('${t}')"><span>${e}</span>${t}</button>`).join("")}</div>
+    ${hist.length ? `<h2>🕘 Lo último que buscó</h2><div class="chips">${hist.map(x => `<button onclick="buscarTexto(this.textContent)">${esc(x)}</button>`).join("")}</div>` : ""}
+    <div id="filas">${hist.length || E.datos.favoritos?.length ? "<h2>Para usted</h2>" + esqueletos(4) : ""}</div>`;
+  if (!hist.length && !E.datos.favoritos?.length) return;
+  E.filas = await api().recomendaciones();
+  if ($("#filas")) $("#filas").innerHTML = E.filas.map((f, n) => `<h2>${esc(f.titulo)}</h2>` + grilla(f.items.slice(0, 4), n)).join("");
+}
+
+// ---- buscar ----
+$("#form").onsubmit = e => { e.preventDefault(); buscar(); };
+function buscarTexto(t) { $("#q").value = t; buscar(); }
+function cambiarModo(m) { E.modo = m; buscar(); }
+async function buscar(url) {
+  ocultarSug(); irA("inicio");
+  const q = url || $("#q").value.trim();
+  if (!q) return aviso("Escriba qué quiere buscar.");
+  $("#contenido").innerHTML = `<button class="volver" onclick="portada()">← Volver al inicio</button><h2>${url ? "Abriendo la lista…" : "Buscando…"}</h2>` + esqueletos(8);
+  const r = await api().buscar(q, E.modo);
+  E.items = r.items; E.lista = r.lista;
+  if (!url) E.datos = await api().inicio();
+  let html = `<button class="volver" onclick="portada()">← Volver al inicio</button>`;
+  if (r.lista) html += `
+    <div class="banner"><div class="portadita" style="background-image:url('${esc(r.items[0]?.foto)}')"></div>
+      <div class="txt"><small>💿 Lista completa · ${r.items.length} canciones</small><h3>${esc(r.lista)}</h3>
+        <div class="botones">
+          <button class="grande escuchar" onclick="escucharTodo(E.items)">▶ Escuchar todo</button>
+          <button class="grande mp3" onclick="bajarLista('mp3')">⬇ Guardar todo (música)</button>
+          <button class="grande guardar" onclick="bajarLista('video')">⬇ Guardar todos los videos</button>
+        </div></div></div>`;
+  else html += `<h2>Resultados para “${esc(q)}”
+      <span class="segmento"><button class="${E.modo === "videos" ? "activo" : ""}" onclick="cambiarModo('videos')">🎵 Canciones y videos</button><button class="${E.modo === "listas" ? "activo" : ""}" onclick="cambiarModo('listas')">💿 Álbumes completos</button></span></h2>`;
+  html += r.items.length ? grilla(r.items, -1) : '<div class="vacio"><span>🔍</span>No se encontró nada. Pruebe con otras palabras.</div>';
+  $("#contenido").innerHTML = html;
+  $("#main").scrollTop = 0;
+}
+
+// ---- sugerencias mientras escribe ----
+let timerSug, sugSel = -1;
+$("#q").addEventListener("input", () => {
+  clearTimeout(timerSug);
+  const t = $("#q").value.trim();
+  if (t.length < 2 || t.startsWith("http")) return ocultarSug();
+  timerSug = setTimeout(async () => {
+    const lista = await api().sugerir(t);
+    if ($("#q").value.trim() !== t || !lista.length) return lista.length || ocultarSug();
+    sugSel = -1;
+    $("#sug").innerHTML = lista.map(s => `<button type="button" onmousedown="event.preventDefault(); buscarTexto(this.textContent)"><svg viewBox="0 0 24 24">${ICO.lupa}</svg>${esc(s)}</button>`).join("");
+    $("#sug").hidden = false;
+  }, 250);
+});
+$("#q").addEventListener("keydown", e => {
+  const ops = $$("#sug button");
+  if ($("#sug").hidden || !ops.length) return;
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault(); sugSel = (sugSel + (e.key === "ArrowDown" ? 1 : -1) + ops.length) % ops.length;
+    ops.forEach((o, i) => o.classList.toggle("sel", i === sugSel)); $("#q").value = ops[sugSel].textContent;
+  }
+  if (e.key === "Escape") ocultarSug();
+});
+$("#q").addEventListener("blur", () => setTimeout(ocultarSug, 150));
+function ocultarSug() { clearTimeout(timerSug); $("#sug").hidden = true; }
+function voz() { $("#q").value = ""; $("#q").focus(); api().voz(); aviso("🎤 Hable ahora. Cuando termine, apriete Buscar."); }
+
+// ---- ventana de un video ----
+let actual;
+function abrirVideo(r) {
+  actual = r;
+  const fav = (E.datos.favoritos || []).some(f => f.url === r.canal_url);
+  $("#modal-cuerpo").innerHTML = `<div class="modal-grid"><div>
+      <div class="foto" style="background-image:url('${esc(r.foto)}')">${r.duracion ? `<b>${tiempo(r.duracion)}</b>` : ""}</div>
+      <h3>${esc(r.titulo)}</h3>
+      <div class="canal">${esc(r.canal)} ${r.canal_url ? `<button class="secundario" id="btn-fav" onclick="favorito()">${fav ? "★ Siguiendo" : "☆ Seguir este canal"}</button>` : ""}</div>
+      <button class="cerrar secundario" onclick="cerrar()">✕ Volver</button>
+    </div><div class="acciones">
+      <div class="etiqueta">Ver o escuchar ahora</div>
+      <button class="grande ver" onclick="ver()">▶ Ver video</button>
+      <button class="grande escuchar" onclick="escuchar()">🎵 Solo escuchar</button>
+      <button class="grande radio" onclick="radio()">📻 Radio: esta y otras parecidas</button>
+      <div class="etiqueta">Guardar en el computador</div>
+      <button class="grande guardar" onclick="bajar('video')">⬇ Guardar video</button>
+      <button class="grande mp3" onclick="bajar('mp3')">⬇ Guardar música (MP3)</button>
+      <button class="grande secundario wav" onclick="bajar('wav')">⬇ Música sin compresión (WAV)</button>
+    </div></div>`;
+  $("#modal").classList.add("abierto");
+}
+function cerrar() { $("#modal").classList.remove("abierto"); }
+document.addEventListener("keydown", e => { if (e.key === "Escape") { cerrar(); cerrarAhora(); } });
+
+async function favorito() {
+  const si = await api().favorito(actual.canal_url, actual.canal);
+  E.datos = await api().inicio();
+  $("#btn-fav").textContent = si ? "★ Siguiendo" : "☆ Seguir este canal";
+  aviso(si ? `Ahora sigue a ${actual.canal}. Sus videos nuevos aparecerán en el Inicio.` : "Dejó de seguir este canal.");
+}
+function ver() { cerrar(); detener(); api().ver(actual.url); aviso("Abriendo el video… Para cerrarlo apriete la tecla Esc."); }
+
+// ---- música ----
+let ultimoIdx = -1;
+function mostrarPlayer(item) {
+  E.cola = [item]; ultimoIdx = -1; E.pausado = false; pintarPausa();
+  $("#player").hidden = false; pintarActual(item);
+}
+async function escuchar() { cerrar(); mostrarPlayer(actual); E.cola = await api().escuchar(actual); }
+async function radio() { cerrar(); mostrarPlayer(actual); aviso("📻 Armando su radio con canciones parecidas…"); E.cola = await api().radio(actual); pintarCola(); }
+async function escucharTodo(items, desde = 0) { mostrarPlayer(items[desde]); E.cola = await api().escuchar_lista(items, desde); pintarCola(); }
+function pausa() { api().pausa(); E.pausado = !E.pausado; pintarPausa(); }
+function detener() { api().detener(); $("#player").hidden = true; cerrarAhora(); }
+function pintarPausa() {
+  $$(".ico-pausa").forEach(s => s.innerHTML = E.pausado ? ICO.play : ICO.pausa);
+  $$(".txt-pausa").forEach(s => s.textContent = E.pausado ? "Seguir" : "Pausa");
+  $("#player").classList.toggle("pausado", E.pausado); $("#ahora").classList.toggle("pausado", E.pausado);
+}
+function pintarActual(item) {
+  $("#p-titulo").textContent = $("#a-titulo").textContent = item.titulo;
+  $("#p-canal").textContent = $("#a-canal").textContent = item.canal || "";
+  const img = item.foto ? `url('${item.foto}')` : "";
+  ["#p-foto", "#a-foto", "#a-fondo"].forEach(id => $(id).style.backgroundImage = img);
+  $("#p-foto").textContent = $("#a-foto").textContent = item.foto ? "" : "🎵";
+}
+function pintarCola() {
+  $("#a-cola").innerHTML = E.cola.map((c, i) => `
+    <button class="encola ${i === ultimoIdx ? "actual" : ""}" onclick="api().ir_a(${i})">
+      ${mini(c.foto)}
+      <div class="txt"><b>${esc(c.titulo)}</b><small>${i === ultimoIdx ? '<span class="onda"><i></i><i></i><i></i></span> Sonando' : esc(c.canal)}</small></div>
+    </button>`).join("");
+}
+function abrirAhora() { pintarCola(); $("#ahora").classList.add("abierto"); }
+function cerrarAhora() { $("#ahora").classList.remove("abierto"); }
+async function consultar() {
+  if ($("#player").hidden) return;
+  const s = await api().estado();
+  if (s === null) return detener();
+  if (s.cargando) return;
+  const idx = s["playlist-pos"] ?? 0;
+  if (idx !== ultimoIdx && E.cola[idx]) { ultimoIdx = idx; pintarActual(E.cola[idx]); pintarCola(); }
+  if (!!s.pause !== E.pausado) { E.pausado = !!s.pause; pintarPausa(); }
+  const pct = s.duration ? (s["time-pos"] || 0) / s.duration * 100 : 0;
+  $("#barra i").style.width = $("#a-barra i").style.width = pct + "%";
+  $("#p-tiempo").textContent = s.duration ? `${tiempo(s["time-pos"])} / ${tiempo(s.duration)}` : "";
+  $("#a-pos").textContent = tiempo(s["time-pos"]) || "0:00"; $("#a-dur").textContent = tiempo(s.duration);
+  $("#a-vol").textContent = `Volumen ${Math.round(s.volume ?? 100)}%`;
+}
+setInterval(consultar, 1000);
+["#barra", "#a-barra"].forEach(id => $(id).addEventListener("click", async e => {
+  const r = e.currentTarget.getBoundingClientRect(), x = (e.clientX - r.left) / r.width;
+  const s = await api().estado(); if (s?.duration) api().saltar(x * s.duration);
+}));
+
+// ---- descargas ----
+async function bajar(tipo) {
+  cerrar();
+  agregarDescarga(await api().descargar(actual, tipo), actual, tipo);
+  aviso("Guardando… puede seguir usando el programa. Lo ve en “Descargas”.");
+}
+async function bajarLista(tipo) {
+  const ids = await api().descargar_lista(E.items, tipo, E.lista);
+  ids.forEach((id, n) => agregarDescarga(id, E.items[n], tipo));
+  aviso(`Se van a guardar ${ids.length} archivos, uno tras otro. Lo ve en “Descargas”.`);
+}
+function agregarDescarga(id, item, tipo) {
+  E.desc[id] = { item, tipo, pct: 0, estado: "espera" };
+  pintarGlobo(); if ($("#descargas").classList.contains("activa")) pintarDescargas();
+}
+function pintarGlobo() {
+  const n = Object.values(E.desc).filter(d => d.estado === "espera" || d.estado === "bajando").length;
+  const g = $("#globo"); g.hidden = !n; g.textContent = n;
+  g.classList.remove("salta"); void g.offsetWidth; g.classList.add("salta");
+}
+const TIPOS = { video: ["Video", "var(--guardar)"], mp3: ["MP3", "var(--mp3)"], wav: ["WAV", "var(--sup-3)"] };
+function filaDescarga(id, d) {
+  const [nom, col] = TIPOS[d.tipo];
+  const estado = { espera: "En espera…", bajando: d.texto || `Guardando… ${Math.round(d.pct)}%`, listo: '<span class="listo">✔ Guardado</span>',
+                   error: "✖ No se pudo. Revise el internet." }[d.estado];
+  const enCurso = d.estado === "bajando" || d.estado === "espera";
+  return `<div class="fila" id="d-${id}">${mini(d.item.foto)}
+    <div class="txt"><div class="nombre">${esc(d.item.titulo)}</div><small><span class="tipo" style="background:${col}">${nom}</span>${estado}</small>
+      ${enCurso ? `<div class="progreso ${d.estado === "bajando" ? "activo" : ""}"><i style="width:${d.pct}%"></i></div>` : ""}</div>
+    ${d.estado === "listo" ? `<button class="secundario" onclick="irA('mias')">Ver en “Lo que guardé”</button>` : ""}
+    ${d.estado === "error" ? `<button class="secundario" onclick="reintentar(${id})">Intentar de nuevo</button>` : ""}</div>`;
+}
+function pintarDescargas() {
+  const ids = Object.keys(E.desc).reverse();
+  $("#lista-desc").innerHTML = ids.length ? '<div class="lista">' + ids.map(id => filaDescarga(id, E.desc[id])).join("") + "</div>"
+    : '<div class="vacio"><span>⬇️</span>Todavía no ha guardado nada.<br>Busque un video y apriete <b>Guardar</b>.</div>';
+}
+async function reintentar(id) { const d = E.desc[id]; delete E.desc[id]; agregarDescarga(await api().descargar(d.item, d.tipo), d.item, d.tipo); }
+function descarga(id, pct, texto) {  // la llama Python
+  const d = E.desc[id]; if (!d) return;
+  d.estado = "bajando"; d.pct = pct; d.texto = texto;
+  const fila = $(`#d-${id}`);
+  if (!fila) return;
+  const barra = fila.querySelector(".progreso");
+  if (barra && !texto) {  // solo mover la barra: la animación queda suave
+    barra.classList.add("activo"); barra.querySelector("i").style.width = pct + "%";
+    fila.querySelector("small").innerHTML = `<span class="tipo" style="background:${TIPOS[d.tipo][1]}">${TIPOS[d.tipo][0]}</span>Guardando… ${Math.round(pct)}%`;
+  } else fila.outerHTML = filaDescarga(id, d);
+}
+function descargaFin(id, ok, espera) {  // la llama Python
+  const d = E.desc[id]; if (!d) return;
+  d.estado = ok ? "listo" : "error"; d.pct = 100; pintarGlobo();
+  const fila = $(`#d-${id}`); if (fila) fila.outerHTML = filaDescarga(id, d);
+  if (!ok) aviso(`No se pudo guardar “${d.item.titulo}”. Revise el internet.`);
+  else if (!espera) aviso("✔ ¡Listo! Todo quedó guardado.");
+  if ($("#mias").classList.contains("activa")) cargarBiblioteca();
+}
+$$("input[name=cal]").forEach(r => r.onchange = () => { api().ajuste("calidad", r.value); aviso("Guardado."); });
+
+// ---- lo que guardé ----
+$$(".segmento [data-b]").forEach(b => b.onclick = () => {
+  E.verBib = b.dataset.b; $$(".segmento [data-b]").forEach(x => x.classList.toggle("activo", x === b)); cargarBiblioteca();
+});
+let bib = [];
+async function cargarBiblioteca() {
+  const musica = E.verBib === "musica";
+  const todo = (await api().biblioteca()).filter(a => a.musica === musica);
+  if (!todo.length) return $("#biblioteca").innerHTML = `<div class="vacio"><span>${musica ? "🎵" : "🎬"}</span>Todavía no hay ${musica ? "música" : "videos"} guardados.</div>`;
+  const grupos = {};
+  todo.forEach(a => (grupos[a.grupo || (musica ? "Canciones sueltas" : "Videos")] ??= []).push(a));
+  bib = Object.entries(grupos);
+  $("#biblioteca").innerHTML = bib.map(([g, xs], gi) => `<div class="lista">
+    <div class="grupo"><span>📂 ${esc(g)} <small>· ${xs.length}</small></span>
+      ${musica && xs.length > 1 ? `<button class="grande escuchar" style="min-height:46px; font-size:17px" onclick="escucharGrupo(${gi}, 0)">▶ Escuchar todo</button>` : ""}</div>
+    ${xs.map((a, i) => `<div class="fila" style="animation-delay:${Math.min(i, 10) * 30}ms">
+      ${mini("", musica ? "🎵" : "🎬")}
+      <div class="txt"><div class="nombre" title="${esc(a.nombre)}">${esc(a.nombre)}</div><small>${peso(a.bytes)}</small></div>
+      <button class="accion" onclick="abrirGuardado(${gi}, ${i})">${musica ? "▶ Escuchar" : "▶ Ver"}</button>
+      <button class="borrar" data-r="${esc(a.ruta)}" onclick="borrar(this)">🗑 Borrar</button>
+    </div>`).join("")}</div>`).join("");
+}
+function escucharGrupo(gi, i) {
+  const [g, xs] = bib[gi];
+  escucharTodo(xs.map(a => ({ url: a.ruta, titulo: a.nombre, canal: g, foto: "" })), i);
+}
+function abrirGuardado(gi, i) {
+  if (E.verBib === "musica") return escucharGrupo(gi, i);
+  detener(); api().ver(bib[gi][1][i].ruta); aviso("Abriendo el video… Para cerrarlo apriete la tecla Esc.");
+}
+async function borrar(b) {
+  if (!b.classList.contains("seguro")) { b.classList.add("seguro"); b.textContent = "¿Seguro? Sí, borrar"; return; }
+  await api().borrar(b.dataset.r); aviso("Se mandó a la Papelera."); cargarBiblioteca();
+}
+
+// ---- pendrive ----
+let copiando = false, botonCopia, ultimoMsg = "";
+async function cargarPendrives() {
+  if (copiando) return;
+  const lista = await api().pendrives();
+  $("#pendrives").innerHTML = lista.length ? lista.map(d => `
+    <div class="pendrive">
+      <span class="icono">💾</span>
+      <div><b>${esc(d.nombre)} (${d.letra.slice(0, 2)})</b><small>Espacio libre: ${peso(d.libre)}</small>
+        <div class="progreso activo" hidden><i></i></div><small class="estado-copia"></small></div>
+      <button class="grande escuchar" onclick="copiar(this, '${d.letra.replace(/\\/g, "\\\\")}')">💾 Copiar todo aquí</button>
+    </div>`).join("") : `<div class="vacio">${ultimoMsg ? `<span>✅</span>${esc(ultimoMsg)}<br><br>` : "<span>💾</span>"}No veo ningún pendrive.<br>Conéctelo y espere unos segundos.</div>`;
+}
+function copiar(b, letra) {
+  copiando = true; botonCopia = b; b.disabled = true; b.textContent = "Copiando…";
+  b.parentElement.querySelector(".progreso").hidden = false;
+  api().copiar(letra);
+}
+function copia(pct, i, n) {
+  const p = botonCopia.parentElement;
+  p.querySelector(".progreso i").style.width = pct + "%";
+  p.querySelector(".estado-copia").textContent = `Copiando archivo ${i} de ${n} — ${Math.round(pct)}%. No saque el pendrive.`;
+}
+function copiaFin(ok, msg) {
+  copiando = false; if (ok) ultimoMsg = msg;
+  const p = botonCopia.parentElement;
+  p.querySelector(".estado-copia").textContent = msg; p.querySelector(".progreso").classList.remove("activo");
+  botonCopia.textContent = ok ? "✔ Listo" : "Intentar de nuevo"; botonCopia.disabled = ok;
+  aviso(msg);
+}
+setInterval(() => $("#usb").classList.contains("activa") && cargarPendrives(), 4000);  // detecta el pendrive al conectarlo
+
+// ---- arranque ----
+window.addEventListener("pywebviewready", async () => {
+  E.datos = await api().inicio();
+  document.body.style.zoom = E.datos.zoom || 1;
+  document.querySelector(`input[name=cal][value=${E.datos.calidad}]`).checked = true;
+  $("#anio").textContent = new Date().getFullYear(); $("#version").textContent = E.datos.version;
+  portada();
+});
+</script>
+</body>
+</html>

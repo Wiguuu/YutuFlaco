@@ -1,0 +1,6 @@
+bin/*
+!bin/portable_config/
+dist/
+__pycache__/
+*.spec
+assets/MicrosoftEdgeWebview2Setup.exe
