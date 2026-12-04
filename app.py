@@ -1,9 +1,11 @@
 ﻿# YutuFlaco — © Wigu. Todos los derechos reservados.
-import ctypes, itertools, json, os, queue, re, shutil, subprocess, sys, threading, urllib.parse, urllib.request
+import ctypes, itertools, json, logging, os, platform, queue, re, shutil, subprocess, sys, threading, urllib.parse, urllib.request
+from collections import deque
+from logging.handlers import RotatingFileHandler
 from concurrent.futures import ThreadPoolExecutor
 import webview
 
-VERSION = "3.0.1"
+VERSION = "3.0.2"
 REPO = "Wiguuu/YutuFlaco"  # releases de GitHub de donde se actualiza sola
 EXE_RELEASE = "YutuFlaco.exe"
 
@@ -35,7 +37,18 @@ ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(_m))
 PC_DEBIL = _m.total < 6 * 1024**3 or (os.cpu_count() or 1) <= 2
 ALTO_MAX = 720 if PC_DEBIL else 1080
 
-DATOS = os.path.join(os.environ["APPDATA"], "YutuFlaco", "datos.json")
+CARPETA_APP = os.path.join(os.environ["APPDATA"], "YutuFlaco")
+DATOS = os.path.join(CARPETA_APP, "datos.json")
+REGISTRO = os.path.join(CARPETA_APP, "registro.txt")  # errores, para poder arreglarlos a distancia
+
+os.makedirs(CARPETA_APP, exist_ok=True)
+logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+                    handlers=[RotatingFileHandler(REGISTRO, maxBytes=1_000_000, backupCount=1, encoding="utf-8")])
+log = logging.getLogger("yutuflaco")
+log.setLevel(logging.INFO)
+sys.excepthook = lambda t, v, tb: log.error("Error no controlado", exc_info=(t, v, tb))
+threading.excepthook = lambda a: log.error("Error en hilo %s", a.thread.name if a.thread else "?",
+                                           exc_info=(a.exc_type, a.exc_value, a.exc_traceback))
 try:
     datos = json.load(open(DATOS, encoding="utf-8"))
 except Exception:
@@ -120,12 +133,17 @@ def trabajador():
         js("descarga", d["id"], 0)
         p = ytdlp(COMUN + FORMATOS[d["tipo"]] + salida(d["tipo"], d.get("lista"), d.get("n", 0)) + [d["url"]], SUAVE,
                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        ultimas = deque(maxlen=12)
         for linea in p.stdout:
+            ultimas.append(linea.rstrip())
             if m := re.search(r"\[download\]\s+([\d.]+)%", linea):
                 js("descarga", d["id"], float(m.group(1)))
             elif "[ExtractAudio]" in linea or "[Merger]" in linea:
                 js("descarga", d["id"], 100, "Terminando…")
-        js("descargaFin", d["id"], p.wait() == 0, cola.qsize())
+        ok = p.wait() == 0
+        if not ok:
+            log.error("Falló descarga %s (%s):\n%s", d["url"], d["tipo"], "\n".join(ultimas))
+        js("descargaFin", d["id"], ok, cola.qsize())
 
 
 threading.Thread(target=trabajador, daemon=True).start()
@@ -201,8 +219,8 @@ def actualizar():
         os.replace(exe, exe + ".old")  # Windows permite renombrar un .exe en uso
         os.replace(exe + ".new", exe)
         js("aviso", "Hay una versión nueva de YutuFlaco. Se usará la próxima vez que lo abra. 🎉")
-    except Exception:
-        pass  # sin internet o sin release: se intenta la próxima vez
+    except Exception as e:
+        log.warning("No se pudo buscar actualización: %s", e)  # sin internet: se intenta la próxima vez
 
 
 # ---------- API que usa la pantalla ----------
@@ -338,6 +356,9 @@ class Api:
     def descargar_lista(self, items, tipo, lista):
         return [self.descargar(it, tipo, lista, n) for n, it in enumerate(items, 1)]
 
+    def error(self, texto):
+        log.error("Pantalla: %s", texto)
+
     def ajuste(self, clave, valor):
         if clave in ("calidad", "zoom"):
             datos[clave] = valor
@@ -393,6 +414,8 @@ class Api:
 
 
 if __name__ == "__main__":
+    log.info("Inicio YutuFlaco %s | %s | RAM %.1f GB | %s núcleos | PC débil: %s", VERSION, platform.platform(),
+             _m.total / 1024**3, os.cpu_count(), PC_DEBIL)
     for d in (MUSICA, VIDEOS):
         os.makedirs(d, exist_ok=True)
     api = Api()

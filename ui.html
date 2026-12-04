@@ -382,6 +382,9 @@ h2 { font: 600 var(--t-xl) var(--titulos); margin: var(--e5) 0 var(--e3); displa
 
 <script>
 const $ = s => document.querySelector(s);
+// errores de la pantalla al registro, para poder arreglarlos a distancia
+window.onerror = (m, src, l, c, e) => window.pywebview?.api.error(`${m} (línea ${l}) ${e?.stack || ""}`);
+window.onunhandledrejection = e => window.pywebview?.api.error("Promesa: " + (e.reason?.stack || e.reason));
 const $$ = s => [...document.querySelectorAll(s)];
 const api = () => window.pywebview.api;
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
