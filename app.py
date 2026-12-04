@@ -5,7 +5,7 @@ from logging.handlers import RotatingFileHandler
 from concurrent.futures import ThreadPoolExecutor
 import webview
 
-VERSION = "3.0.2"
+VERSION = "3.0.3"
 REPO = "Wiguuu/YutuFlaco"  # releases de GitHub de donde se actualiza sola
 EXE_RELEASE = "YutuFlaco.exe"
 
@@ -200,11 +200,8 @@ def version(v):
     return tuple(int(x) for x in re.findall(r"\d+", v))
 
 
-def actualizar():
-    ytdlp(["-U"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).wait()  # YouTube cambia seguido
-    subprocess.run([os.path.join(BIN, "deno.exe"), "upgrade"], creationflags=NO_WINDOW, capture_output=True)
-    if not FROZEN:
-        return
+def actualizar_app():
+    """Primero la app (rápido): si se cierra pronto, igual alcanza a bajar la versión nueva."""
     exe = sys.executable
     try:
         os.remove(exe + ".old")
@@ -218,9 +215,17 @@ def actualizar():
         urllib.request.urlretrieve(f"https://github.com/{REPO}/releases/latest/download/{EXE_RELEASE}", exe + ".new")
         os.replace(exe, exe + ".old")  # Windows permite renombrar un .exe en uso
         os.replace(exe + ".new", exe)
+        log.info("Actualizada de %s a %s; se usa al volver a abrir", VERSION, ultima.rsplit("/", 1)[1])
         js("aviso", "Hay una versión nueva de YutuFlaco. Se usará la próxima vez que lo abra. 🎉")
     except Exception as e:
         log.warning("No se pudo buscar actualización: %s", e)  # sin internet: se intenta la próxima vez
+
+
+def actualizar():
+    if FROZEN:
+        actualizar_app()
+    ytdlp(["-U"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).wait()  # YouTube cambia seguido
+    subprocess.run([os.path.join(BIN, "deno.exe"), "upgrade"], creationflags=NO_WINDOW, capture_output=True)
 
 
 # ---------- API que usa la pantalla ----------
