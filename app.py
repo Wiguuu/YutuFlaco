@@ -5,7 +5,7 @@ from logging.handlers import RotatingFileHandler
 from concurrent.futures import ThreadPoolExecutor
 import webview
 
-VERSION = "3.1.1"
+VERSION = "3.1.2"
 REPO = "Wiguuu/YutuFlaco"  # releases de GitHub de donde se actualiza sola
 EXE_RELEASE = "YutuFlaco.exe"
 
@@ -447,6 +447,9 @@ class Api:
     def descargar_lista(self, items, tipo, lista):
         return [self.descargar(it, tipo, lista, n) for n, it in enumerate(items, 1)]
 
+    def diagnostico(self):  # 5 toques en "© Wigu" abajo a la izquierda
+        diagnostico(self)
+
     def error(self, texto):
         log.error("Pantalla: %s", texto)
 
@@ -504,6 +507,56 @@ class Api:
         js("copiaFin", True, msg)
 
 
+def diagnostico(api):
+    """Revisa lo que suele faltar en Windows recortados (MiniOS, etc.) y deja todo en registro.txt."""
+    import ssl, email.utils, datetime
+    r = []
+
+    def paso(nombre, f):
+        t = time.time()
+        try:
+            r.append(f"OK    {nombre}: {f()} ({time.time() - t:.1f}s)")
+        except Exception as e:
+            r.append(f"FALLA {nombre}: {type(e).__name__}: {e} ({time.time() - t:.1f}s)")
+
+    def abrir(url, ctx=None):
+        return urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=15, context=ctx)
+
+    def hora():
+        servidor = email.utils.parsedate_to_datetime(abrir("https://github.com").headers["Date"])
+        dif = abs((datetime.datetime.now(datetime.timezone.utc) - servidor).total_seconds())
+        return f"diferencia {dif:.0f} s" + ("  <-- ¡LA HORA DEL PC ESTÁ MAL!" if dif > 300 else "")
+
+    def certifi_ctx():
+        import certifi
+        return ssl.create_default_context(cafile=certifi.where())
+
+    r.append(f"YutuFlaco {VERSION} | {platform.platform()} | RAM {_m.total / 1024**3:.1f} GB | {os.cpu_count()} núcleos")
+    r.append(f"Librería yt-dlp: {getattr(yt_dlp, '__file__', 'no disponible')}")
+    paso("Hora del PC", hora)
+    paso("GitHub (certificados de Windows)", lambda: abrir("https://github.com").status)
+    paso("YouTube (certificados de Windows)", lambda: abrir("https://www.youtube.com").status)
+    paso("YouTube (certificados propios)", lambda: abrir("https://www.youtube.com", certifi_ctx()).status)
+    paso("Miniaturas de YouTube (certificados de Windows)", lambda: abrir("https://i.ytimg.com/vi/jNQXAC9IVRw/default.jpg").status)
+    paso("Buscar dentro del programa", lambda: f"{len(api.buscar('cumbia chilena')['items'])} resultados")
+    paso("yt-dlp.exe", lambda: subprocess.run([YTDLP, "--version"], capture_output=True, text=True, timeout=60,
+                                              creationflags=NO_WINDOW).stdout.strip() or "no respondió")
+
+    def buscar_exe():
+        p = subprocess.run([YTDLP, "--compat-options", "no-certifi", "--flat-playlist", "--print", "title", "ytsearch2:cumbia chilena"],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90, creationflags=NO_WINDOW)
+        if p.returncode:
+            raise RuntimeError(p.stderr.strip()[-400:])
+        return p.stdout.strip().replace("\n", " | ")
+    paso("Buscar con yt-dlp.exe", buscar_exe)
+    paso("ffmpeg.exe", lambda: subprocess.run([os.path.join(BIN, "ffmpeg.exe"), "-version"], capture_output=True, text=True,
+                                              timeout=30, creationflags=NO_WINDOW).stdout.split("\n")[0])
+    paso("deno.exe", lambda: subprocess.run([os.path.join(BIN, "deno.exe"), "--version"], capture_output=True, text=True,
+                                            timeout=30, creationflags=NO_WINDOW).stdout.split("\n")[0])
+    log.info("DIAGNÓSTICO\n" + "\n".join(r))
+    os.startfile(REGISTRO)  # se abre en el Bloc de notas para copiarlo
+
+
 if __name__ == "__main__":
     log.info("Inicio YutuFlaco %s | %s | RAM %.1f GB | %s núcleos | PC débil: %s", VERSION, platform.platform(),
              _m.total / 1024**3, os.cpu_count(), PC_DEBIL)
@@ -513,10 +566,8 @@ if __name__ == "__main__":
     # ponytail: cierra todo mpv.exe (no solo el nuestro); si la app se cayó, así no queda música sonando sin control
     subprocess.run(["taskkill", "/F", "/IM", "mpv.exe"], creationflags=NO_WINDOW, capture_output=True)
     api = Api()
-    if "--prueba" in sys.argv:  # autodiagnóstico: YutuFlaco.exe --prueba  → resultado en registro.txt
-        for q in ("boleros", "los jaivas"):
-            t = time.time()
-            log.info("Prueba buscar %r: %d resultados en %.1fs", q, len(api.buscar(q)["items"]), time.time() - t)
+    if "--prueba" in sys.argv:  # autodiagnóstico: YutuFlaco.exe --prueba → revisa todo y abre el resultado en el Bloc de notas
+        diagnostico(api)
         sys.exit()
     webview.create_window("YutuFlaco", os.path.join(RECURSOS, "ui.html"), js_api=api, width=1280, height=860,
                           min_size=(900, 650), background_color="#0b1626", maximized=True)

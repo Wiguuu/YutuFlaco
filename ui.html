@@ -283,7 +283,7 @@ h2 { font: 600 var(--t-xl) var(--titulos); margin: var(--e5) 0 var(--e3); displa
   <button class="menu" data-p="usb"><span class="ico">💾</span><span class="txt-menu">Pendrive</span></button>
   <div class="relleno"></div>
   <div class="letra"><span>Letra</span><div><button onclick="zoom(-.1)" title="Letra más chica">A</button><button onclick="zoom(.1)" title="Letra más grande">A</button></div></div>
-  <div class="firma"><img src="assets/logo.png" alt="Wigu"><span>© <span id="anio"></span> Wigu · v<span id="version"></span></span></div>
+  <div class="firma" onclick="toquesFirma()"><img src="assets/logo.png" alt="Wigu"><span>© <span id="anio"></span> Wigu · v<span id="version"></span></span></div>
 </aside>
 
 <div class="centro">
@@ -726,6 +726,13 @@ function copiaFin(ok, msg) {
   aviso(msg);
 }
 setInterval(() => $("#usb").classList.contains("activa") && cargarPendrives(), 4000);  // detecta el pendrive al conectarlo
+
+// ---- diagnóstico para la familia: 5 toques en "© Wigu" ----
+let toques = 0, timerToques;
+function toquesFirma() {
+  clearTimeout(timerToques); timerToques = setTimeout(() => toques = 0, 2000);
+  if (++toques === 5) { toques = 0; aviso("🔧 Revisando el computador… (tarda un minuto)"); api().diagnostico(); }
+}
 
 // ---- arranque ----
 window.addEventListener("pywebviewready", async () => {
