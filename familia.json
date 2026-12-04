@@ -1,0 +1,11 @@
+{
+  "mensaje": "",
+  "favoritos": [
+    {"titulo": "Boleros", "emoji": "🎺", "buscar": "boleros de siempre"},
+    {"titulo": "Los Jaivas", "emoji": "🎸", "buscar": "Los Jaivas éxitos"},
+    {"titulo": "Cumbias", "emoji": "💃", "buscar": "cumbias chilenas"},
+    {"titulo": "Misa", "emoji": "⛪", "buscar": "misa de hoy"},
+    {"titulo": "Noticias", "emoji": "📰", "buscar": "noticias de hoy Chile"},
+    {"titulo": "Recetas", "emoji": "🍲", "buscar": "recetas fáciles"}
+  ]
+}

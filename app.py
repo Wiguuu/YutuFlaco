@@ -1,11 +1,11 @@
 ﻿# YutuFlaco — © Wigu. Todos los derechos reservados.
-import ctypes, importlib.machinery, itertools, json, logging, os, platform, queue, re, shutil, subprocess, sys, threading, urllib.parse, urllib.request
+import ctypes, importlib.machinery, itertools, json, logging, os, platform, queue, re, shutil, subprocess, sys, threading, time, urllib.parse, urllib.request
 from collections import deque
 from logging.handlers import RotatingFileHandler
 from concurrent.futures import ThreadPoolExecutor
 import webview
 
-VERSION = "3.0.4"
+VERSION = "3.1.0"
 REPO = "Wiguuu/YutuFlaco"  # releases de GitHub de donde se actualiza sola
 EXE_RELEASE = "YutuFlaco.exe"
 
@@ -18,6 +18,9 @@ RECURSOS = getattr(sys, "_MEIPASS", BASE)
 NO_WINDOW = subprocess.CREATE_NO_WINDOW
 SUAVE = NO_WINDOW | subprocess.BELOW_NORMAL_PRIORITY_CLASS  # las descargas no ponen lento el PC
 PIPE_MPV = r"\\.\pipe\yutuflaco"
+# Opciones de mpv desde la app (no desde mpv.conf) para que las mejoras lleguen con la actualización automática
+MPV_OPC = ["--af=lavfi=[dynaudnorm=f=200:g=11]"]  # volumen parejo: nada suena muy fuerte ni muy bajito
+MPV_VIDEO = ["--window-maximized=yes", "--save-position-on-quit=yes", "--hwdec=auto-safe"]  # ventana normal con su X; retoma donde quedó
 
 _buf = ctypes.create_unicode_buffer(260)
 ctypes.windll.shell32.SHGetFolderPathW(None, 0x10, None, 0, _buf)  # Escritorio real (aunque esté en OneDrive)
@@ -53,7 +56,7 @@ try:
     datos = json.load(open(DATOS, encoding="utf-8"))
 except Exception:
     datos = {}
-for k, v in {"historial": [], "calidad": "compatible", "zoom": 1.0, "favoritos": []}.items():
+for k, v in {"historial": [], "calidad": "compatible", "zoom": 1.0, "recientes": [], "formato": "mp3"}.items():
     datos.setdefault(k, v)
 
 
@@ -119,7 +122,8 @@ except ImportError:
 def ytjson(url, fin=None):
     if yt_dlp:
         try:
-            with yt_dlp.YoutubeDL({"extract_flat": True, "quiet": True, "no_warnings": True, "playlistend": fin}) as y:
+            with yt_dlp.YoutubeDL({"extract_flat": True, "quiet": True, "no_warnings": True, "playlistend": fin,
+                                   "socket_timeout": 15}) as y:
                 return y.sanitize_info(y.extract_info(url, download=False)) or {}
         except Exception as e:
             log.warning("Búsqueda falló (%s): %s", url, e)
@@ -275,19 +279,30 @@ def actualizar():
 # ---------- API que usa la pantalla ----------
 class Api:
     musica = video = None
+    pipe = PIPE_MPV
     cola_musica = []
 
     def inicio(self):
-        return {k: datos[k] for k in ("historial", "calidad", "zoom", "favoritos")} | {"version": VERSION, "debil": PC_DEBIL}
+        return {k: datos[k] for k in ("historial", "calidad", "zoom", "recientes", "formato")} |             {"familia": datos.get("familia", {}), "version": VERSION, "debil": PC_DEBIL}
+
+    def familia(self):
+        """Favoritos y mensaje que la familia elige a distancia (familia.json en GitHub). Sin internet: lo último visto."""
+        try:
+            url = f"https://raw.githubusercontent.com/{REPO}/main/familia.json"
+            datos["familia"] = json.loads(urllib.request.urlopen(url, timeout=8).read().decode("utf-8"))
+            guardar()
+        except Exception as e:
+            log.warning("No se pudo leer familia.json: %s", e)
+        return datos.get("familia", {})
 
     def sugerir(self, texto):
         try:
             url = "https://suggestqueries.google.com/complete/search?client=firefox&ds=yt&hl=es&q=" + urllib.parse.quote(texto)
             crudo = urllib.request.urlopen(url, timeout=4).read()
             try:
-                return json.loads(crudo.decode("utf-8"))[1][:7]
+                return json.loads(crudo.decode("utf-8"))[1][:6]
             except UnicodeDecodeError:
-                return json.loads(crudo.decode("latin-1"))[1][:7]
+                return json.loads(crudo.decode("latin-1"))[1][:6]
         except Exception:
             return []
 
@@ -303,58 +318,81 @@ class Api:
                           + urllib.parse.quote_plus(texto), 20)
         else:
             info = ytjson("ytsearch20:" + texto)
+        if not info:
+            raise ConnectionError("sin respuesta de YouTube")  # la pantalla muestra "Intentar de nuevo"
         return {"items": tarjetas(info), "lista": None}
 
     def recomendaciones(self):
-        """Filas para el inicio: novedades de canales favoritos y 'porque buscó...'."""
-        tareas = [("⭐ " + f["nombre"], [f["url"].rstrip("/") + "/videos", 8]) for f in datos["favoritos"]]
-        tareas += [(f"Porque buscó “{h}”", ["ytsearch8:" + h]) for h in datos["historial"][:2]]
-        with ThreadPoolExecutor(2) as ex:  # pocas a la vez: no competir con lo que la persona busca
-            filas = ex.map(lambda t: {"titulo": t[0], "items": tarjetas(ytjson(*t[1]))[:8]}, tareas)
-        return [f for f in filas if f["items"]]
+        """Una fila para el inicio: más de lo último que buscó."""
+        h = datos["historial"][:1]
+        return [{"titulo": f"Más de “{h[0]}”", "items": tarjetas(ytjson("ytsearch8:" + h[0]))[:8]}] if h else []
 
-    def favorito(self, url, nombre):
-        favs = datos["favoritos"]
-        if any(f["url"] == url for f in favs):
-            datos["favoritos"] = [f for f in favs if f["url"] != url]
-        else:
-            favs.append({"url": url, "nombre": nombre})
-        guardar()
-        return any(f["url"] == url for f in datos["favoritos"])
+    def _recordar(self, item):
+        """Lo que vio o escuchó aparece en el inicio para volver a ponerlo con un clic."""
+        if item.get("url", "").startswith("http"):
+            datos["recientes"] = [item] + [r for r in datos["recientes"] if r["url"] != item["url"]][:11]
+            guardar()
 
-    def ver(self, url):
+    def ver(self, item):
         self.detener()
+        self._recordar(item)
         if self.video and self.video.poll() is None:
             self.video.kill()
-        self.video = subprocess.Popen([MPV, f"--ytdl-format=bv*[height<={ALTO_MAX}]+ba/b", url], creationflags=NO_WINDOW)
+        self.video = subprocess.Popen([MPV, *MPV_OPC, *MPV_VIDEO, f"--ytdl-format=bv*[height<={ALTO_MAX}]+ba/b", item["url"]], creationflags=NO_WINDOW)
 
     def _sonar(self, items):
         """Reproduce una cola de canciones (solo audio). La pantalla consulta estado() cada segundo."""
         self.detener()
-        self.cola_musica = items
-        self.musica = subprocess.Popen([MPV, "--no-video", "--force-window=no", "--input-ipc-server=" + PIPE_MPV,
+        self.cola_musica = list(items)
+        self.pipe = PIPE_MPV + f"-{os.getpid()}-{next(ids)}"  # propio de esta reproducción: nunca se cruza con otro mpv
+        self.musica = subprocess.Popen([MPV, *MPV_OPC, "--no-video", "--force-window=no", "--input-ipc-server=" + self.pipe,
                                         *[i["url"] for i in items]], creationflags=NO_WINDOW)
         return items
 
     def escuchar(self, item):
-        return self._sonar([item])
+        """Suena al tiro y después siguen canciones parecidas (como YouTube), sin que la música se corte."""
+        self._recordar(item)
+        self._sonar([item])
+        threading.Thread(target=self._parecidas, args=(self.musica, item), daemon=True).start()
+        return [item]
+
+    def _parecidas(self, proceso, item):
+        q = urllib.parse.parse_qs(urllib.parse.urlparse(item["url"]).query)
+        if "v" not in q:
+            return
+        vid = q["v"][0]
+        mas = [t for t in tarjetas(ytjson(f"https://www.youtube.com/watch?v={vid}&list=RD{vid}", 30))
+               if t["tipo"] == "video" and t["url"] != item["url"]]
+        if proceso is not self.musica:
+            return  # ya eligió otra cosa
+        for _ in range(40):  # esperar a que mpv esté listo para recibir órdenes
+            if proceso is not self.musica or self._mpv("get_property", "idle-active"):
+                break
+            time.sleep(0.5)
+        if proceso is not self.musica:
+            return
+        try:  # todo por una sola conexión: abrir el pipe muchas veces seguidas falla
+            with open(self.pipe, "w") as f:
+                for t in mas:
+                    f.write(json.dumps({"command": ["loadfile", t["url"], "append"]}) + "\n")
+            self.cola_musica += mas
+        except OSError as e:
+            log.warning("No se pudieron agregar canciones parecidas: %s", e)
 
     def escuchar_lista(self, items, desde=0):
         return self._sonar(items[desde:] + items[:desde])
 
-    def radio(self, item):
-        vid = urllib.parse.parse_qs(urllib.parse.urlparse(item["url"]).query)["v"][0]
-        info = ytjson(f"https://www.youtube.com/watch?v={vid}&list=RD{vid}", 40)
-        return self._sonar([t for t in tarjetas(info) if t["tipo"] == "video"] or [item])
+    def cola(self):
+        return self.cola_musica
 
     def estado(self):
         p = self.musica
         if not p or p.poll() is not None:
             return None
-        props = ("playlist-pos", "time-pos", "duration", "pause", "volume", "media-title")
+        props = ("playlist-pos", "time-pos", "duration", "pause", "volume", "playlist-count")
         r = {}
         try:
-            with open(PIPE_MPV, "r+b", buffering=0) as f:
+            with open(self.pipe, "r+b", buffering=0) as f:
                 for i, prop in enumerate(props):
                     f.write(json.dumps({"command": ["get_property", prop], "request_id": i}).encode() + b"\n")
                 for linea in f:  # mpv también manda eventos por aquí: se ignoran
@@ -369,10 +407,11 @@ class Api:
 
     def _mpv(self, *cmd):
         try:
-            with open(PIPE_MPV, "w") as f:
+            with open(self.pipe, "w") as f:
                 f.write(json.dumps({"command": list(cmd)}) + "\n")
+            return True
         except OSError:
-            pass
+            return False
 
     def pausa(self):
         self._mpv("cycle", "pause")
@@ -409,7 +448,7 @@ class Api:
         log.error("Pantalla: %s", texto)
 
     def ajuste(self, clave, valor):
-        if clave in ("calidad", "zoom"):
+        if clave in ("calidad", "zoom", "formato"):
             datos[clave] = valor
             guardar()
 
@@ -468,7 +507,14 @@ if __name__ == "__main__":
     log.info("Librería yt-dlp: %s", getattr(yt_dlp, "__file__", "no disponible (usa yt-dlp.exe)"))
     for d in (MUSICA, VIDEOS):
         os.makedirs(d, exist_ok=True)
+    # ponytail: cierra todo mpv.exe (no solo el nuestro); si la app se cayó, así no queda música sonando sin control
+    subprocess.run(["taskkill", "/F", "/IM", "mpv.exe"], creationflags=NO_WINDOW, capture_output=True)
     api = Api()
+    if "--prueba" in sys.argv:  # autodiagnóstico: YutuFlaco.exe --prueba  → resultado en registro.txt
+        for q in ("boleros", "los jaivas"):
+            t = time.time()
+            log.info("Prueba buscar %r: %d resultados en %.1fs", q, len(api.buscar(q)["items"]), time.time() - t)
+        sys.exit()
     webview.create_window("YutuFlaco", os.path.join(RECURSOS, "ui.html"), js_api=api, width=1280, height=860,
                           min_size=(900, 650), background_color="#0b1626", maximized=True)
     threading.Thread(target=actualizar, daemon=True).start()

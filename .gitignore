@@ -4,3 +4,5 @@ dist/
 __pycache__/
 *.spec
 assets/MicrosoftEdgeWebview2Setup.exe
+bin/portable_config/cache/
+bin/portable_config/watch_later/
