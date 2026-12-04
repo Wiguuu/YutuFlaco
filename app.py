@@ -2,10 +2,16 @@
 import ctypes, importlib.machinery, itertools, json, logging, os, platform, queue, re, shutil, subprocess, sys, threading, time, urllib.parse, urllib.request
 from collections import deque
 from logging.handlers import RotatingFileHandler
+import socket
+
+# Siempre IPv4 primero: en algunos Windows/routers el IPv6 está roto y cada conexión se queda esperando
+# hasta agotar el tiempo (el navegador lo esquiva solo; Python no).
+_getaddrinfo = socket.getaddrinfo
+socket.getaddrinfo = lambda *a, **k: [r for r in _getaddrinfo(*a, **k) if r[0] == socket.AF_INET] or _getaddrinfo(*a, **k)
 from concurrent.futures import ThreadPoolExecutor
 import webview
 
-VERSION = "3.1.2"
+VERSION = "3.1.3"
 REPO = "Wiguuu/YutuFlaco"  # releases de GitHub de donde se actualiza sola
 EXE_RELEASE = "YutuFlaco.exe"
 
@@ -22,7 +28,7 @@ PIPE_MPV = r"\\.\pipe\yutuflaco"
 # Certificados de Windows en vez de los propios de yt-dlp: con antivirus que revisan HTTPS (Avast, Kaspersky...)
 # los de yt-dlp fallan y YouTube "no conecta", aunque el navegador ande bien.
 MPV_OPC = ["--af=lavfi=[dynaudnorm=f=200:g=11]",  # volumen parejo: nada suena muy fuerte ni muy bajito
-           "--ytdl-raw-options-append=compat-options=no-certifi"]
+           "--ytdl-raw-options-append=compat-options=no-certifi", "--ytdl-raw-options-append=force-ipv4="]
 MPV_VIDEO = ["--window-maximized=yes", "--save-position-on-quit=yes", "--hwdec=auto-safe"]  # ventana normal con su X; retoma donde quedó
 
 _buf = ctypes.create_unicode_buffer(260)
@@ -72,7 +78,7 @@ def limpio(nombre):
     return re.sub(r'[<>:"/\\|?*\x00-\x1f]', "", nombre).strip(" .")[:60] or "Lista"
 
 
-COMUN = ["--compat-options", "no-certifi", "--no-playlist", "--newline", "--ffmpeg-location", BIN, "--replace-in-metadata", "uploader", r" - Topic$", ""]
+COMUN = ["--compat-options", "no-certifi", "--force-ipv4", "--no-playlist", "--newline", "--ffmpeg-location", BIN, "--replace-in-metadata", "uploader", r" - Topic$", ""]
 # Volumen parejo entre canciones + ID3v2.3 (radios de auto antiguas no leen ID3v2.4)
 AUDIO_PP = "ExtractAudio+ffmpeg_o:-af loudnorm=I=-14:TP=-1.5:LRA=11"
 MUSICA_ARGS = ["-f", "ba", "-x", "--sponsorblock-remove", "music_offtopic"]  # quita la charla de los videoclips
@@ -126,7 +132,8 @@ def ytjson(url, fin=None):
     if yt_dlp:
         try:
             with yt_dlp.YoutubeDL({"extract_flat": True, "quiet": True, "no_warnings": True, "playlistend": fin,
-                                   "socket_timeout": 15, "compat_opts": {"no-certifi"}}) as y:
+                                   "socket_timeout": 15, "compat_opts": {"no-certifi"},
+                                   "source_address": "0.0.0.0"}) as y:
                 return y.sanitize_info(y.extract_info(url, download=False)) or {}
         except Exception as e:
             log.warning("Búsqueda falló (%s): %s", url, e)
@@ -518,6 +525,7 @@ def diagnostico(api):
             r.append(f"OK    {nombre}: {f()} ({time.time() - t:.1f}s)")
         except Exception as e:
             r.append(f"FALLA {nombre}: {type(e).__name__}: {e} ({time.time() - t:.1f}s)")
+        log.info("Diagnóstico paso: %s", r[-1])  # queda anotado aunque un paso siguiente se pegue
 
     def abrir(url, ctx=None):
         return urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=15, context=ctx)
@@ -533,6 +541,15 @@ def diagnostico(api):
 
     r.append(f"YutuFlaco {VERSION} | {platform.platform()} | RAM {_m.total / 1024**3:.1f} GB | {os.cpu_count()} núcleos")
     r.append(f"Librería yt-dlp: {getattr(yt_dlp, '__file__', 'no disponible')}")
+    log.info("Diagnóstico empezó")
+
+    def conectar(familia):
+        import socket
+        ip = socket.getaddrinfo("www.youtube.com", 443, familia, socket.SOCK_STREAM)[0][4]
+        socket.create_connection(ip[:2], timeout=8).close()
+        return ip[0]
+    paso("YouTube por IPv4", lambda: conectar(__import__("socket").AF_INET))
+    paso("YouTube por IPv6", lambda: conectar(__import__("socket").AF_INET6))
     paso("Hora del PC", hora)
     paso("GitHub (certificados de Windows)", lambda: abrir("https://github.com").status)
     paso("YouTube (certificados de Windows)", lambda: abrir("https://www.youtube.com").status)
