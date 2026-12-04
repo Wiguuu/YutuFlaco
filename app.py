@@ -5,7 +5,7 @@ from logging.handlers import RotatingFileHandler
 from concurrent.futures import ThreadPoolExecutor
 import webview
 
-VERSION = "3.1.0"
+VERSION = "3.1.1"
 REPO = "Wiguuu/YutuFlaco"  # releases de GitHub de donde se actualiza sola
 EXE_RELEASE = "YutuFlaco.exe"
 
@@ -19,7 +19,10 @@ NO_WINDOW = subprocess.CREATE_NO_WINDOW
 SUAVE = NO_WINDOW | subprocess.BELOW_NORMAL_PRIORITY_CLASS  # las descargas no ponen lento el PC
 PIPE_MPV = r"\\.\pipe\yutuflaco"
 # Opciones de mpv desde la app (no desde mpv.conf) para que las mejoras lleguen con la actualización automática
-MPV_OPC = ["--af=lavfi=[dynaudnorm=f=200:g=11]"]  # volumen parejo: nada suena muy fuerte ni muy bajito
+# Certificados de Windows en vez de los propios de yt-dlp: con antivirus que revisan HTTPS (Avast, Kaspersky...)
+# los de yt-dlp fallan y YouTube "no conecta", aunque el navegador ande bien.
+MPV_OPC = ["--af=lavfi=[dynaudnorm=f=200:g=11]",  # volumen parejo: nada suena muy fuerte ni muy bajito
+           "--ytdl-raw-options-append=compat-options=no-certifi"]
 MPV_VIDEO = ["--window-maximized=yes", "--save-position-on-quit=yes", "--hwdec=auto-safe"]  # ventana normal con su X; retoma donde quedó
 
 _buf = ctypes.create_unicode_buffer(260)
@@ -69,7 +72,7 @@ def limpio(nombre):
     return re.sub(r'[<>:"/\\|?*\x00-\x1f]', "", nombre).strip(" .")[:60] or "Lista"
 
 
-COMUN = ["--no-playlist", "--newline", "--ffmpeg-location", BIN, "--replace-in-metadata", "uploader", r" - Topic$", ""]
+COMUN = ["--compat-options", "no-certifi", "--no-playlist", "--newline", "--ffmpeg-location", BIN, "--replace-in-metadata", "uploader", r" - Topic$", ""]
 # Volumen parejo entre canciones + ID3v2.3 (radios de auto antiguas no leen ID3v2.4)
 AUDIO_PP = "ExtractAudio+ffmpeg_o:-af loudnorm=I=-14:TP=-1.5:LRA=11"
 MUSICA_ARGS = ["-f", "ba", "-x", "--sponsorblock-remove", "music_offtopic"]  # quita la charla de los videoclips
@@ -123,7 +126,7 @@ def ytjson(url, fin=None):
     if yt_dlp:
         try:
             with yt_dlp.YoutubeDL({"extract_flat": True, "quiet": True, "no_warnings": True, "playlistend": fin,
-                                   "socket_timeout": 15}) as y:
+                                   "socket_timeout": 15, "compat_opts": {"no-certifi"}}) as y:
                 return y.sanitize_info(y.extract_info(url, download=False)) or {}
         except Exception as e:
             log.warning("Búsqueda falló (%s): %s", url, e)
